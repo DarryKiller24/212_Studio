@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>212 Studio | Panel de Control</title>
+    <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Oswald:wght@400;500;600&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg: #0a0a0a; --bg-alt: #121212; --card: #181818; --border: #262626;
+            --text: #f5f5f5; --text-soft: #a8a8a8; --primary: #e11d2a; --success: #22c55e;
+        }
+        * { box-sizing: border-box; }
+        body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 2rem; }
+        h1, h2, h3 { font-family: 'Bebas Neue', sans-serif; letter-spacing: 2px; margin-top: 0; }
+        .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 1rem; margin-bottom: 2rem; }
+        .btn { background: var(--primary); color: #fff; border: none; padding: 10px 20px; cursor: pointer; font-family: 'Oswald', sans-serif; text-transform: uppercase; letter-spacing: 1px; border-radius: 4px; }
+        .btn:hover { background: #ff2d3b; }
+        .btn-outline { background: transparent; border: 1px solid var(--border); }
+        .btn-outline:hover { background: var(--border); }
+        .btn-sm { padding: 6px 12px; font-size: 0.8rem; }
+        
+        /* Login */
+        #login-section { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 60vh; }
+        
+        /* Dashboard */
+        #dashboard-section { display: none; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; }
+        .card { background: var(--card); border: 1px solid var(--border); padding: 1.5rem; border-radius: 8px; }
+        
+        /* Formulario */
+        label { display: block; font-size: 0.85rem; color: var(--text-soft); margin-bottom: 4px; }
+        input, select { width: 100%; padding: 10px; margin-bottom: 1rem; background: #0d0d0d; border: 1px solid var(--border); color: #fff; border-radius: 4px; font-family: 'DM Sans', sans-serif; }
+        input[readonly] { background: #141414; color: var(--success); font-weight: bold; border-color: #2e2e2e; }
+        .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+        .form-actions { display: flex; gap: 10px; }
+
+        /* Tarjetas individuales por barbero */
+        .barberos-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.75rem; margin-top: 1.25rem; }
+        .barbero-stat { background: #101010; border: 1px solid var(--border); padding: 0.85rem; border-radius: 6px; display: flex; justify-content: space-between; align-items: center; }
+        .barbero-name { font-family: 'Oswald', sans-serif; font-size: 1rem; letter-spacing: 0.5px; }
+        .barbero-count { font-size: 0.75rem; color: var(--text-soft); }
+        .barbero-total { font-family: 'Oswald', sans-serif; font-size: 1.25rem; color: var(--primary); }
+        
+        /* Tabla */
+        .table-wrap { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid var(--border); font-size: 0.9rem; }
+        th { color: var(--primary); font-family: 'Oswald', sans-serif; text-transform: uppercase; letter-spacing: 1px; }
+        .vuelto-tag { color: var(--success); font-weight: 500; }
+        
+        @media (max-width: 768px) { 
+            .grid, .barberos-grid, .row-2 { grid-template-columns: 1fr; } 
+        }
+    </style>
+</head>
+<body>
+
+    <!-- SECCIÓN DE LOGIN -->
+    <div id="login-section">
+        <h2>Acceso Restringido</h2>
+        <p style="color: var(--text-soft); margin-bottom: 1.5rem;">Inicia sesión con tu cuenta de administrador</p>
+        <button id="btn-login" class="btn">Iniciar Sesión con Google</button>
+    </div>
+
+    <!-- SECCIÓN DEL DASHBOARD -->
+    <div id="dashboard-section">
+        <div class="header">
+            <h1>Panel de Control 212</h1>
+            <div>
+                <span id="user-email" style="margin-right: 15px; font-size: 0.9rem;"></span>
+                <button id="btn-logout" class="btn btn-outline">Cerrar Sesión</button>
+            </div>
+        </div>
+
+        <div class="grid">
+            <!-- Formulario para registrar / editar cliente -->
+            <div class="card">
+                <h3 id="form-titulo">Registrar Cliente de Hoy</h3>
+                <form id="form-cliente">
+                    <input type="hidden" id="edit-id">
+
+                    <label>Nombre del Cliente:</label>
+                    <input type="text" id="cliente-nombre" required placeholder="Ej: Juan Pérez">
+                    
+                    <label>Barbero que lo atendió:</label>
+                    <select id="cliente-barbero" required>
+                        <option value="Ender Patiño">Ender Patiño</option>
+                        <option value="Bryan Anton">Bryan Anton</option>
+                        <option value="Rey Chacon">Rey Chacon</option>
+                        <option value="Andriu Ruiz">Andriu Ruiz</option>
+                    </select>
+
+                    <label>Servicio realizado:</label>
+                    <select id="cliente-servicio" required>
+                        <option value="Corte" data-precio="15">Corte ($15)</option>
+                        <option value="Corte + Barba" data-precio="20">Corte + Barba ($20)</option>
+                        <option value="Mechas" data-precio="70">Mechas ($70)</option>
+                        <option value="Colorimetria Completa" data-precio="80">Colorimetria Completa ($80)</option>
+                    </select>
+
+                    <div class="row-2">
+                        <div>
+                            <label>Costo del Servicio ($):</label>
+                            <input type="number" id="cliente-costo" required min="1" step="0.01" value="15">
+                        </div>
+                        <div>
+                            <label>Monto Recibido ($):</label>
+                            <input type="number" id="cliente-recibido" required min="1" step="0.01" placeholder="Ej: 20">
+                        </div>
+                    </div>
+
+                    <label>Vuelto a Entregar ($):</label>
+                    <input type="number" id="cliente-vuelto" value="0" step="0.01" readonly>
+
+                    <div class="form-actions">
+                        <button type="submit" id="btn-guardar" class="btn" style="flex: 1;">Guardar Registro</button>
+                        <button type="button" id="btn-cancelar" class="btn btn-outline" style="display: none;">Cancelar</button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Gráfico y Resumen Individual -->
+            <div class="card">
+                <h3>Ingresos por Barbero (Hoy)</h3>
+                <canvas id="grafico-barberos"></canvas>
+                
+                <!-- Desglose individual por barbero -->
+                <div id="resumen-barberos" class="barberos-grid"></div>
+
+                <div style="margin-top: 1.25rem; text-align: center; border-top: 1px solid var(--border); padding-top: 1rem;">
+                    <p style="font-family: 'Oswald'; font-size: 1.3rem; margin: 0;">
+                        Total Neto Hoy: <span id="total-dia" style="color: var(--primary);">$0</span>
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tabla de Historial -->
+        <div class="card" style="margin-top: 2rem;">
+            <h3>Últimos Registros (Historial)</h3>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Fecha</th>
+                            <th>Cliente</th>
+                            <th>Barbero</th>
+                            <th>Servicio</th>
+                            <th>Costo</th>
+                            <th>Recibido</th>
+                            <th>Vuelto</th>
+                            <th>Acción</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabla-registros">
+                        <!-- Los datos se cargan aquí -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- FIREBASE Y LÓGICA -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, doc, updateDoc, query, orderBy, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyAGbKB7RIVqpeRHXmW-F-Q0eX-NU64KrME",
+            authDomain: "studio-bab91.firebaseapp.com",
+            projectId: "studio-bab91",
+            storageBucket: "studio-bab91.firebasestorage.app",
+            messagingSenderId: "701380119370",
+            appId: "1:701380119370:web:e3c91b9a0f366389b18fb3",
+            measurementId: "G-ZDFSG09NB1"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        const ADMIN_EMAILS = [
+            "darrieta30157955@iutacaracas.edu.ve",
+            "janton30580185@iutacaracas.edu.ve"
+        ];
+
+        const BARBEROS = ["Ender Patiño", "Bryan Anton", "Rey barber", "Andriu Ruiz"];
+
+        // Elementos del DOM
+        const loginSection = document.getElementById('login-section');
+        const dashboardSection = document.getElementById('dashboard-section');
+        const btnLogin = document.getElementById('btn-login');
+        const btnLogout = document.getElementById('btn-logout');
+        const userEmail = document.getElementById('user-email');
+
+        const form = document.getElementById('form-cliente');
+        const formTitulo = document.getElementById('form-titulo');
+        const editIdInput = document.getElementById('edit-id');
+        const selectServicio = document.getElementById('cliente-servicio');
+        const inputCosto = document.getElementById('cliente-costo');
+        const inputRecibido = document.getElementById('cliente-recibido');
+        const inputVuelto = document.getElementById('cliente-vuelto');
+        const btnGuardar = document.getElementById('btn-guardar');
+        const btnCancelar = document.getElementById('btn-cancelar');
+
+        let chartInstance = null;
+        let registrosCache = {}; // Guarda los registros por ID para editarlos rápido
+
+        // CÁLCULO AUTOMÁTICO DE COSTO Y VUELTO
+        function calcularVuelto() {
+            const costo = parseFloat(inputCosto.value) || 0;
+            const recibido = parseFloat(inputRecibido.value) || 0;
+            const vuelto = recibido > costo ? (recibido - costo) : 0;
+            inputVuelto.value = vuelto.toFixed(2);
+        }
+
+        selectServicio.addEventListener('change', () => {
+            const opcion = selectServicio.options[selectServicio.selectedIndex];
+            inputCosto.value = opcion.dataset.precio;
+            calcularVuelto();
+        });
+
+        inputCosto.addEventListener('input', calcularVuelto);
+        inputRecibido.addEventListener('input', calcularVuelto);
+
+        // LOGIN Y LOGOUT
+        btnLogin.addEventListener('click', () => {
+            const provider = new GoogleAuthProvider();
+            signInWithPopup(auth, provider).catch(e => alert("Error: " + e.message));
+        });
+
+        btnLogout.addEventListener('click', () => signOut(auth));
+
+        // PROTECCIÓN DE RUTA (Corregido)
+        onAuthStateChanged(auth, (user) => {
+            if (user) {
+                if (ADMIN_EMAILS.includes(user.email)) {
+                    loginSection.style.display = 'none';
+                    dashboardSection.style.display = 'block';
+                    userEmail.textContent = user.email;
+                    cargarDatos();
+                } else {
+                    alert("Acceso denegado. No eres el administrador.");
+                    signOut(auth);
+                }
+            } else {
+                loginSection.style.display = 'flex';
+                dashboardSection.style.display = 'none';
+            }
+        });
+
+        // CANCELAR EDICIÓN
+        function resetearFormulario() {
+            form.reset();
+            editIdInput.value = '';
+            inputCosto.value = 15;
+            inputVuelto.value = 0;
+            formTitulo.textContent = "Registrar Cliente de Hoy";
+            btnGuardar.textContent = "Guardar Registro";
+            btnCancelar.style.display = 'none';
+        }
+
+        btnCancelar.addEventListener('click', resetearFormulario);
+
+        // GUARDAR O ACTUALIZAR REGISTRO
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const idEdicion = editIdInput.value;
+            const nombre = document.getElementById('cliente-nombre').value;
+            const barbero = document.getElementById('cliente-barbero').value;
+            const servicio = selectServicio.value;
+            const monto = parseFloat(inputCosto.value);
+            const montoRecibido = parseFloat(inputRecibido.value);
+            const vuelto = parseFloat(inputVuelto.value) || 0;
+
+            try {
+                if (idEdicion) {
+                    // Actualizar registro existente
+                    await updateDoc(doc(db, "clientes", idEdicion), {
+                        nombre, barbero, servicio, monto, montoRecibido, vuelto
+                    });
+                    alert("¡Registro actualizado!");
+                } else {
+                    // Crear nuevo registro
+                    await addDoc(collection(db, "clientes"), {
+                        nombre, barbero, servicio, monto, montoRecibido, vuelto,
+                        fecha: serverTimestamp()
+                    });
+                    alert("¡Registro guardado!");
+                }
+                resetearFormulario();
+            } catch (error) {
+                console.error(error);
+                alert("Error al guardar el registro.");
+            }
+        });
+
+        // FUNCIÓN GLOBAL PARA CARGAR REGISTRO EN EL FORMULARIO
+        window.editarRegistro = (id) => {
+            const data = registrosCache[id];
+            if (!data) return;
+
+            editIdInput.value = id;
+            document.getElementById('cliente-nombre').value = data.nombre;
+            document.getElementById('cliente-barbero').value = data.barbero;
+            selectServicio.value = data.servicio;
+            inputCosto.value = data.monto;
+            inputRecibido.value = data.montoRecibido ?? data.monto;
+            inputVuelto.value = data.vuelto ?? 0;
+
+            formTitulo.textContent = "Editando Registro";
+            btnGuardar.textContent = "Actualizar Cambios";
+            btnCancelar.style.display = 'inline-block';
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        };
+
+        // CARGAR DATOS, RESUMEN INDIVIDUAL Y GRÁFICO
+        function cargarDatos() {
+            const q = query(collection(db, "clientes"), orderBy("fecha", "desc"));
+            
+            onSnapshot(q, (snapshot) => {
+                const tbody = document.getElementById('tabla-registros');
+                tbody.innerHTML = '';
+                registrosCache = {};
+                
+                let totalHoy = 0;
+                let ingresosPorBarbero = {};
+                let clientesPorBarbero = {};
+
+                BARBEROS.forEach(b => {
+                    ingresosPorBarbero[b] = 0;
+                    clientesPorBarbero[b] = 0;
+                });
+
+                const hoy = new Date().toDateString();
+
+                snapshot.forEach((docSnap) => {
+                    const data = docSnap.data();
+                    registrosCache[docSnap.id] = data;
+
+                    const fecha = data.fecha ? data.fecha.toDate() : new Date();
+                    const esHoy = fecha.toDateString() === hoy;
+
+                    // Para compatibilidad con registros viejos que no tenían recibido/vuelto
+                    const costo = Number(data.monto) || 0;
+                    const recibido = data.montoRecibido !== undefined ? Number(data.montoRecibido) : costo;
+                    const vuelto = data.vuelto !== undefined ? Number(data.vuelto) : 0;
+
+                    if (esHoy) {
+                        totalHoy += costo;
+                        if (ingresosPorBarbero[data.barbero] !== undefined) {
+                            ingresosPorBarbero[data.barbero] += costo;
+                            clientesPorBarbero[data.barbero] += 1;
+                        }
+                    }
+
+                    tbody.innerHTML += `
+                        <tr>
+                            <td>${fecha.toLocaleDateString()} ${fecha.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</td>
+                            <td>${data.nombre}</td>
+                            <td>${data.barbero}</td>
+                            <td>${data.servicio}</td>
+                            <td>$${costo.toFixed(2)}</td>
+                            <td>$${recibido.toFixed(2)}</td>
+                            <td class="vuelto-tag">$${vuelto.toFixed(2)}</td>
+                            <td>
+                                <button class="btn btn-outline btn-sm" onclick="editarRegistro('${docSnap.id}')">Editar</button>
+                            </td>
+                        </tr>
+                    `;
+                });
+
+                document.getElementById('total-dia').textContent = `$${totalHoy.toFixed(2)}`;
+                renderizarResumenBarberos(ingresosPorBarbero, clientesPorBarbero);
+                actualizarGrafico(ingresosPorBarbero);
+            });
+        }
+
+        // TARJETAS INDIVIDUALES POR BARBERO
+        function renderizarResumenBarberos(ingresos, clientes) {
+            const contenedor = document.getElementById('resumen-barberos');
+            contenedor.innerHTML = '';
+
+            BARBEROS.forEach(barbero => {
+                const total = ingresos[barbero] || 0;
+                const cant = clientes[barbero] || 0;
+                contenedor.innerHTML += `
+                    <div class="barbero-stat">
+                        <div>
+                            <div class="barbero-name">${barbero}</div>
+                            <div class="barbero-count">${cant} ${cant === 1 ? 'cliente' : 'clientes'} hoy</div>
+                        </div>
+                        <div class="barbero-total">$${total.toFixed(2)}</div>
+                    </div>
+                `;
+            });
+        }
+
+        // GRÁFICO CON CHART.JS
+        function actualizarGrafico(datos) {
+            const ctx = document.getElementById('grafico-barberos').getContext('2d');
+            if (chartInstance) chartInstance.destroy();
+
+            chartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: Object.keys(datos),
+                    datasets: [{
+                        label: 'Ingresos Hoy ($)',
+                        data: Object.values(datos),
+                        backgroundColor: '#e11d2a',
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { beginAtZero: true, grid: { color: '#262626' }, ticks: { color: '#a8a8a8' } },
+                        x: { grid: { display: false }, ticks: { color: '#a8a8a8' } }
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>
